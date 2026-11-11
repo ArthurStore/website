@@ -540,6 +540,8 @@ app.get(`${TOOL_PREFIX}`, (req, res) => {
                   <a href="${TOOL_PREFIX}/short-link" class="nav-pill">Short Link</a>
                   <a href="${TOOL_PREFIX}/ip-calculator" class="nav-pill">IP Calculator</a>
                   <a href="${TOOL_PREFIX}/pdf-to-jpg" class="nav-pill">PDF to JPG</a>
+                  <a href="/ssh" class="nav-pill">Web SSH &amp; SFTP</a>
+                  <a href="/selfbot" class="nav-pill">Selfbot Console</a>
                   <a href="${TOOL_PREFIX}/logout" id="logout-btn" class="nav-pill danger">Logout</a>
                 </nav>
               </div>
@@ -3963,61 +3965,26 @@ function serializeLink(req, link) {
   };
 }
 
-function renderShortLinkErrorPage(title, message) {
-  return `
-    <!DOCTYPE html>
-    <html lang="id">
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>${title}</title>
-        <style>
-          body {
-            margin: 0;
-            min-height: 100vh;
-            font-family: Arial, sans-serif;
-            background: radial-gradient(circle at top, #1d4ed8, #0f172a 70%);
-            color: #e2e8f0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 24px;
-          }
-          .card {
-            max-width: 540px;
-            width: 100%;
-            background: rgba(15, 23, 42, 0.82);
-            border: 1px solid rgba(148, 163, 184, 0.2);
-            border-radius: 14px;
-            padding: 28px;
-            text-align: center;
-            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.32);
-          }
-          .card h1 {
-            margin: 0 0 8px;
-            color: #93c5fd;
-          }
-          .card p {
-            margin: 0;
-            line-height: 1.6;
-            color: #cbd5e1;
-          }
-          .card a {
-            color: #60a5fa;
-          }
-        </style>
-      </head>
-      <body>
-        <main class="card">
-          <h1>${title}</h1>
-          <p>${message}</p>
-          <p style="margin-top: 12px;">
-            Buat link baru di <a href="/short-link">/short-link</a>.
-          </p>
-        </main>
-      </body>
-    </html>
-  `;
+function renderShortLinkErrorPage(title, message, statusCode = 404, reason = '') {
+  try {
+    const templatePath = path.join(__dirname, '../views/error-page.html');
+    if (fs.existsSync(templatePath)) {
+      const rawHtml = fs.readFileSync(templatePath, 'utf-8');
+      const preset = JSON.stringify({
+        code: String(statusCode || 404),
+        title: title || '',
+        message: message || '',
+        reason: reason || ''
+      }).replace(/</g, '\\u003c');
+      return rawHtml.replace(
+        'const SERVER_PRESET = window.__ARTHUR_ERROR_DATA__ || null;',
+        `window.__ARTHUR_ERROR_DATA__ = ${preset}; const SERVER_PRESET = window.__ARTHUR_ERROR_DATA__;`
+      );
+    }
+  } catch (_err) {
+    // fallback below
+  }
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><title>${escapeHtml(title)}</title></head><body style="background:#040912;color:#e2e8f0;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;"><div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="https://arthurg.my.id" style="color:#38bdf8;">Kembali ke arthurg.my.id</a></p></div></body></html>`;
 }
 
 app.post('/api/short-links', (req, res) => {
@@ -4197,23 +4164,27 @@ app.get('/s/:code', (req, res) => {
 
   if (!link) {
     return res.status(404).send(renderShortLinkErrorPage(
-      'Shortlink Tidak Ditemukan',
-      'Link pendek yang kamu buka tidak tersedia atau sudah dihapus.'
+      '404 Not Found: Shortlink Not Found',
+      'The shortlink you opened does not exist or has been removed.'
     ));
   }
 
   const status = getLinkStatus(link);
   if (status === 'expired') {
     return res.status(410).send(renderShortLinkErrorPage(
-      'Shortlink Sudah Kedaluwarsa',
-      'Masa aktif shortlink ini sudah habis. Silakan minta pembuat link membuat tautan baru.'
+      '410 Gone: Shortlink Has Expired',
+      'This shortlink has passed its expiration date. Please request a new link from the creator.',
+      410,
+      'Expired Shortlink (410)'
     ));
   }
 
   if (status === 'limit-reached') {
     return res.status(410).send(renderShortLinkErrorPage(
-      'Batas Klik Tercapai',
-      'Shortlink ini sudah mencapai batas klik maksimal.'
+      '410 Gone: Click Limit Reached',
+      'This shortlink has reached its maximum allowed click limit.',
+      410,
+      'Click Limit Reached (410)'
     ));
   }
 
@@ -4330,6 +4301,32 @@ app.post('/contact', (req, res) => {
     }
     res.status(200).send('Pesan berhasil dikirim. Terima kasih, kami akan segera merespons.');
   });
+});
+
+app.get(['/error-page', '/404.html', '/401.html', '/502.html'], (req, res) => {
+  const code = Number(req.query.code || (req.path.includes('401') ? 401 : req.path.includes('502') ? 502 : 404)) || 404;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(code).send(renderShortLinkErrorPage('', '', code));
+});
+
+// Catch-all 404 / 401 handler for unknown directories, routes, or unauthorized endpoints
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({
+      status: false,
+      code: 404,
+      message: `Endpoint API ${req.method} ${req.originalUrl} tidak ditemukan di arthurg.my.id.`
+    });
+  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(404).send(renderShortLinkErrorPage(
+    '404 Not Found: Page Could Not Be Found',
+    `The directory or route "${req.originalUrl}" was not found on arthurg.my.id. Please verify the URL or click the button below to return to the main website.`,
+    404,
+    `Directory Not Found (${req.path})`
+  ));
 });
 
 // ✅ BAGIAN INI YANG DITAMBAHKAN - Untuk development lokal
