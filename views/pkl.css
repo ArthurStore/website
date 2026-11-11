@@ -1,8 +1,37 @@
-body {
+:root, html {
+      color-scheme: dark;
+      overflow-x: hidden;
+      max-width: 100vw;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+    }
+    *, *::before, *::after {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.45);
+    }
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    body {
       font-family: "Poppins", sans-serif;
       background-color: #0e1e40;
       color: #c0d6f9;
       overflow-x: hidden;
+      max-width: 100vw;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
