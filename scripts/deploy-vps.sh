@@ -35,4 +35,4 @@ echo
 curl -fsS -o /dev/null -w "tiktok:%{http_code}\n" "http://127.0.0.1:3000/public/tiktok" || true
 curl -fsS "http://127.0.0.1:3000/api/public/trends?country=indonesia" | head -c 180 || true
 echo
-echo "==> Selesai. Cek https://arthurg.my.id/api/version (harus build latest-stable)"
+echo "==> Selesai. Cek https://arthurg.my.id/api/version (harus build 2026-08-09-emergency-fix)"
