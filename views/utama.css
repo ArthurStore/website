@@ -1,4 +1,4 @@
-    /* single-scroll-guard: hanya root yang scroll (mouse wheel harus jalan) */
+    /* single-scroll-guard: root only scrolling configuration */
     main, #main-content, .layout-container, #app, .wrapper {
       overflow: visible !important;
       height: auto !important;
